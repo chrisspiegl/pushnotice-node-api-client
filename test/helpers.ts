@@ -13,9 +13,15 @@ export function mockFetch(...responses: Array<{ status?: number; body?: unknown;
     })
     if (r.throws) throw r.throws
     if (r.hang) {
-      await new Promise((_, reject) => {
-        init.signal?.addEventListener('abort', () => reject(init.signal!.reason))
-      })
+      // AbortSignal.timeout() timers are unref'd on Node 22, so keep the loop alive until the signal fires.
+      const keepAlive = setInterval(() => {}, 1000)
+      try {
+        await new Promise((_, reject) => {
+          init.signal?.addEventListener('abort', () => reject(init.signal!.reason))
+        })
+      } finally {
+        clearInterval(keepAlive)
+      }
     }
 
     return new Response(r.body === undefined ? '' : typeof r.body === 'string' ? r.body : JSON.stringify(r.body), {
