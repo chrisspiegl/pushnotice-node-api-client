@@ -1,0 +1,180 @@
+# PushNotice API Client for Node.js
+
+Send notifications from your Node app to Telegram through [PushNotice.chat](https://pushnotice.chat).
+
+* Bot: [@PushNoticeBot](https://t.me/PushNoticeBot)
+* Website: [PushNotice.chat](https://pushnotice.chat)
+
+Zero dependencies, native `fetch` (Node 18+), TypeScript types included, and send calls **never throw**.
+
+> **1.0.0 beta:** published under the `next` tag. Install with `npm i pushnotice@next`. `npm i pushnotice` still gives the 0.3.x line until 1.0.0 is promoted to `latest`.
+
+## Quick start (API v2)
+
+Create a key in the bot with `/key_new`, then:
+
+```js
+import { PushNotice } from 'pushnotice'
+
+const pn = new PushNotice({
+  key: process.env.PUSHNOTICE_KEY, // pn_live_…
+  source: 'my-api',                // shown in the header, [\w.:-], max 40
+  env: process.env.NODE_ENV,       // optional
+})
+
+await pn.send('Deploy finished')
+await pn.success('Backup done', { title: 'Nightly backup' })
+await pn.warn('Disk at 91%', { fingerprint: 'disk-full', dedupe: 3600 })
+await pn.error(new Error('Payment provider timed out'), { title: 'Checkout' })
+```
+
+Fire and forget is fine: every call resolves, nothing throws, so you can skip `await` (and a `.catch`).
+
+### Constructor options
+
+| Option | Default | Notes |
+|---|---|---|
+| `key` | – | v2 key `pn_live_…` (required for v2) |
+| `source` | – | default `source` for all messages |
+| `env` | – | default environment |
+| `baseUrl` | `https://api.pushnotice.chat` | e.g. a staging host |
+| `timeout` | `5000` | ms, via `AbortSignal.timeout` |
+| `disabled` | `false` | nothing is sent (handy in tests) |
+| `debug` | `false` | `console.error` on failed sends |
+| `fetch` | global `fetch` | custom fetch (tests, proxies) |
+
+### Sending
+
+`pn.send(text | options)` and the level helpers `pn.debug|info|success|warn|error|critical(text, options?)`.
+
+| Option | Type | Notes |
+|---|---|---|
+| `text` | string | required, 1..32768 chars (longer than 4096 rendered → sent as a `.txt` file) |
+| `title` | string | ≤ 256 |
+| `level` | string | `debug info success warn error critical` or any `[a-z0-9]{1,10}` |
+| `source`, `env` | string | override the client defaults |
+| `topic` | integer | Telegram forum topic |
+| `format` | `markdown` (default) `html` `plain` | |
+| `buttons` | `Button[][]` | ≤ 3 rows × 3. `{text, url}`, `{text, copy}`, `{text, action: 'ack' \| 'mute:1h' \| 'mute:24h'}` |
+| `link` | `{url, label?}` or array | shorthand for a row of url buttons |
+| `fingerprint` | string | groups identical events (dedupe + mute) |
+| `dedupe` | seconds 0..86400 | collapse repeats into one message with a counter |
+| `silent` | boolean | no notification sound |
+| `clean` | boolean | no header line |
+| `sentAt` | Date / ISO / epoch | when it happened |
+| `expires_in` | `"30m"`, `"2h"` or seconds | auto-delete (1 min .. 47 h) |
+| `meta` | object ≤ 4 KB | stored for the dashboard only |
+| `idempotencyKey` | string | sent as `Idempotency-Key`; retries never double-send |
+
+### Errors from `Error` objects
+
+`pn.error(err)` (also `critical`, `warn`, …) formats `Name: message` plus the top six stack frames as plain text, well within Telegram's limit:
+
+```js
+process.on('uncaughtException', async (err) => {
+  await pn.critical(err, { title: 'Crash' })
+  process.exit(1)
+})
+```
+
+`formatError(err)` is exported if you want the same text yourself.
+
+### Heartbeats
+
+```js
+await pn.heartbeat('pn_hb_abc123_secret')                       // ok ping
+await pn.heartbeat('pn_hb_abc123_secret', { status: 'fail', output: err.message })
+await pn.heartbeat('https://api.pushnotice.chat/v2/heartbeat/pn_hb_abc123_secret') // full URL works too
+```
+
+## Error handling
+
+Every send resolves to a result object:
+
+```ts
+interface SendResult {
+  ok: boolean
+  status: number          // HTTP status, 0 when nothing was sent
+  id?: number | string    // notification id
+  state?: 'queued' | 'collapsed' | 'muted'
+  error?: { code: string; message: string; field?: string }
+  retryAfter?: number     // seconds, on 429
+}
+```
+
+```js
+const result = await pn.send({ text: 'hello', dedupe: 99999 })
+if (!result.ok) {
+  console.warn(result.error.code, result.error.field, result.error.message)
+}
+```
+
+* Invalid input is **always** rejected locally (`status: 0`, `error.code: 'invalid_input'`, `error.field` names the option) and never sent.
+* Server errors keep the API's `code`/`message`/`field` (400 validation, 401 bad key, 403, 409 idempotency conflict, 413, 429 with `retryAfter`).
+* Network failures and timeouts: `status: 0`, `code: 'network_error'` or `'timeout'`.
+* `disabled` → `code: 'disabled'`; no credentials → `code: 'not_configured'`.
+
+## Examples
+
+```js
+// Buttons and a link
+await pn.error('Job failed', {
+  title: 'nightly-import',
+  buttons: [[{ text: 'Ack', action: 'ack' }, { text: 'Mute 1h', action: 'mute:1h' }]],
+  link: { url: 'https://ci.example.com/run/123', label: 'Open run' },
+})
+
+// Repeat protection: the same error within 10 minutes becomes one message with a counter
+await pn.error(err, { fingerprint: `db:${err.code}`, dedupe: 600 })
+
+// Retry-safe
+await pn.send({ text: 'Invoice 42 paid', idempotencyKey: 'invoice-42-paid' })
+
+// Self-deleting status message
+await pn.info('Deploy started', { expires_in: '30m', silent: true })
+
+// Cron job with heartbeat
+try {
+  await runJob()
+  await pn.heartbeat(process.env.HB_TOKEN)
+} catch (err) {
+  await pn.heartbeat(process.env.HB_TOKEN, { status: 'fail', output: String(err) })
+}
+```
+
+CommonJS: this package is ESM. Node 22+ can `require('pushnotice')`; older versions use `await import('pushnotice')`.
+
+## Legacy API v1 (deprecated)
+
+API v1 (`idChat` + `secret`) still works so existing code keeps running after the upgrade. **It is deprecated.** Create a v2 key with `/key_new` in the bot and move to `new PushNotice({ key })`.
+
+The 0.3.x function is still the default export (and available as `chatnotice`), unchanged:
+
+```js
+import pnotice from 'pushnotice' // deprecated
+
+const pn = pnotice('my-namespace', {
+  chat: { id: process.env.PUSHNOTICE_CHAT_ID, secret: process.env.PUSHNOTICE_CHAT_SECRET },
+  env: 'production',
+})
+
+const response = await pn('hello world', 'INFO') // → { status: 'ok' } or { error: { title, message } }
+```
+
+What changed in 1.0 for v1 callers (all bug fixes):
+
+* Invalid input (missing chat id/secret/namespace/text, wrong types) is **always** returned as `{ error: { title, message } }` and never sent. Before, this only happened with `debug: true`.
+* An empty or missing `text` is now rejected (the old check could never trigger).
+* `fetch` is native, with a 5 s timeout (`timeout` option, ms). Calls never throw.
+
+The class also has a v1 mode for gradual migration: `new PushNotice({ idChat, secret, source: 'namespace' })`. It uses the new result shape; v2-only options (`title`, `buttons`, …) are ignored.
+
+## Development
+
+```sh
+npm install
+npm test        # node:test via tsx, mocked fetch
+npm run build   # tsc → dist/
+```
+
+Releasing: see [RELEASING.md](RELEASING.md). Changes: see [CHANGELOG.md](CHANGELOG.md).
