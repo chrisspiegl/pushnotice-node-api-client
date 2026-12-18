@@ -1,17 +1,15 @@
 # Releasing
 
-## Beta (1.0.0-beta.x)
+## Publishing (beta and stable)
 
-`package.json` has `publishConfig.tag = "next"`, so a plain `npm publish` can never move `latest`. Be explicit anyway:
+Releases are published by GitHub Actions through npm trusted publishing as a **staged** version. Nothing goes live until a maintainer approves it with 2FA.
 
-```sh
-npm test && npm run build
-npm publish --tag next
-```
+1. Commit all changes to `main`.
+2. Run `pnpm release`. It bumps the version and pushes a `v*` tag.
+3. `.github/workflows/release.yml` runs `npm stage publish`. Prereleases (e.g. `1.0.0-beta.x`) get `--tag next` automatically.
+4. Approve the staged version with 2FA on npmjs.com (package → Staged Packages tab → Approve), or run `npm stage approve <stage-id>`.
 
-Install for testing: `npm i pushnotice@next`.
-
-Pushing a `v*` git tag runs `.github/workflows/release.yml`, which publishes to npm too. With `publishConfig.tag = "next"` that stays on `next`.
+Install a beta for testing: `npm i pushnotice@next`.
 
 ## Promote to latest
 

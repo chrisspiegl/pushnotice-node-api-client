@@ -2,7 +2,9 @@
 # https://github.com/elk-zone/elk/blob/main/.github/workflows/release.yml
 # This action creates a release with every new tag that is created.
 # It attaches release notes to the release which are based on the github commits / pull requests.
-# Then publishes to NPM Registry via trusted publishing (OIDC, no token).
+# Then publishes to NPM Registry via trusted publishing (OIDC, no token) as a STAGED version
+# (`npm stage publish`). Nothing goes live until a maintainer approves it with 2FA on npmjs.com
+# (package -> Staged Packages tab -> Approve) or via `npm stage approve <stage-id>`.
 
 name: Release Notes & Publish to NPM
 
@@ -29,10 +31,10 @@ jobs:
           node-version: '24.x'
           registry-url: 'https://registry.npmjs.org'
 
-      - name: Ensure npm supports trusted publishing (>= 11.5.1)
+      - name: Ensure npm supports staged publishing (>= 11.15.0)
         run: |
           npm --version
-          if ! node -e "const v=process.argv[1].split('.').map(Number),m=[11,5,1];process.exit(v[0]>m[0]||(v[0]==m[0]&&(v[1]>m[1]||(v[1]==m[1]&&v[2]>=m[2])))?0:1)" "$(npm --version)"; then
+          if ! node -e "const v=process.argv[1].split('.').map(Number),m=[11,15,0];process.exit(v[0]>m[0]||(v[0]==m[0]&&(v[1]>m[1]||(v[1]==m[1]&&v[2]>=m[2])))?0:1)" "$(npm --version)"; then
             npm install -g npm@latest
             npm --version
           fi
@@ -59,4 +61,4 @@ jobs:
             echo "args=" >> "$GITHUB_OUTPUT"
           fi
 
-      - run: npm publish --provenance --access public ${{ steps.dist.outputs.args }}
+      - run: npm stage publish --provenance --access public ${{ steps.dist.outputs.args }}
