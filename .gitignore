@@ -4,3 +4,4 @@
 node_modules
 readme-internal.md
 .pnpm-debug.log
+dist
