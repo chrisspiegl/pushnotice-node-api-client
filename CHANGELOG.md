@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.0-beta.2
+
+- Release through CI with npm trusted publishing and provenance. No code changes.
+- Tests: keep the event loop alive while the hanging fetch mock waits (Node 22).
+
 ## 1.0.0-beta.1
 
 Published under the `next` dist-tag.
