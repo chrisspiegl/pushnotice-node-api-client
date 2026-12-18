@@ -1,8 +1,8 @@
-import Git from 'simple-git'
+import { simpleGit } from 'simple-git'
 
 // NOTE: Makes sure that the release is going to the `release` branch for the possibility to easily redeploy from there.
 
-const git = Git()
+const git = simpleGit()
 
 const hash = await git.revparse(['main'])
 
