@@ -11,7 +11,7 @@ Zero dependencies, native `fetch` (Node 18+), TypeScript types included, and sen
 
 ## Quick start (API v2)
 
-Create a key in the bot with `/newkey`, then:
+Create a key in the bot with `/key_new`, then:
 
 ```js
 import { PushNotice } from 'pushnotice'
@@ -146,7 +146,7 @@ CommonJS: this package is ESM. Node 22+ can `require('pushnotice')`; older versi
 
 ## Legacy API v1 (deprecated)
 
-API v1 (`idChat` + `secret`) still works so existing code keeps running after the upgrade. **It is deprecated.** Create a v2 key with `/newkey` in the bot and move to `new PushNotice({ key })`.
+API v1 (`idChat` + `secret`) still works so existing code keeps running after the upgrade. **It is deprecated.** Create a v2 key with `/key_new` in the bot and move to `new PushNotice({ key })`.
 
 The 0.3.x function is still the default export (and available as `chatnotice`), unchanged:
 
