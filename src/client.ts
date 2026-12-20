@@ -1,5 +1,5 @@
 import { errorFromBody, isObject, request } from './http.js'
-import type { BatchItemResult, BatchResult, ErrorInfo, EventInfo, EventResult, HeartbeatOptions, HeartbeatResult, LevelOptions, NotifyOptions, PushNoticeOptions, SendResult } from './types.js'
+import type { BatchItemResult, BatchResult, ErrorInfo, EventInfo, EventResult, HeartbeatOptions, HeartbeatResult, LevelOptions, NotifyOptions, PushNoticeOptions, SendResult, V1LevelOptions, V1NotifyOptions } from './types.js'
 import { buildNotifyBody } from './validate.js'
 import { postV1, V1_URL } from './v1.js'
 
@@ -74,7 +74,7 @@ export class PushNotice {
   }
 
   /** Send a message. Never throws; resolves `{ ok, status, id?, error? }`. */
-  async send(input: string | NotifyOptions): Promise<SendResult> {
+  async send(input: string | NotifyOptions | V1NotifyOptions): Promise<SendResult> {
     try {
       const result = await this.sendInner(input)
       if (!result.ok && this.o.debug) console.error('PushNotice:', result.error?.message)
@@ -84,13 +84,13 @@ export class PushNotice {
     }
   }
 
-  debug(text: string | Error, options?: LevelOptions) { return this.level('debug', text, options) }
-  info(text: string | Error, options?: LevelOptions) { return this.level('info', text, options) }
-  success(text: string | Error, options?: LevelOptions) { return this.level('success', text, options) }
-  warn(text: string | Error, options?: LevelOptions) { return this.level('warn', text, options) }
+  debug(text: string | Error, options?: V1LevelOptions | LevelOptions) { return this.level('debug', text, options) }
+  info(text: string | Error, options?: V1LevelOptions | LevelOptions) { return this.level('info', text, options) }
+  success(text: string | Error, options?: V1LevelOptions | LevelOptions) { return this.level('success', text, options) }
+  warn(text: string | Error, options?: V1LevelOptions | LevelOptions) { return this.level('warn', text, options) }
   /** Accepts text or an `Error` (name, message and top of the stack are formatted, sent as plain text). */
-  error(textOrError: string | Error | unknown, options?: LevelOptions) { return this.level('error', textOrError, options) }
-  critical(textOrError: string | Error | unknown, options?: LevelOptions) { return this.level('critical', textOrError, options) }
+  error(textOrError: string | Error | unknown, options?: V1LevelOptions | LevelOptions) { return this.level('error', textOrError, options) }
+  critical(textOrError: string | Error | unknown, options?: V1LevelOptions | LevelOptions) { return this.level('critical', textOrError, options) }
 
   /**
    * Send several independent notifications in one call (`POST /v2/notify/batch`, 1..50 items, internal beta).
@@ -233,7 +233,7 @@ export class PushNotice {
     }
   }
 
-  private level(level: string, textOrError: unknown, options: LevelOptions = {}): Promise<SendResult> {
+  private level(level: string, textOrError: unknown, options: V1LevelOptions | LevelOptions = {}): Promise<SendResult> {
     if (textOrError instanceof Error || (typeof textOrError !== 'string' && textOrError !== undefined)) {
       return this.send({ format: 'plain', ...options, text: formatError(textOrError), level })
     }
@@ -241,12 +241,12 @@ export class PushNotice {
     return this.send({ ...options, text: textOrError as string, level })
   }
 
-  private async sendInner(input: string | NotifyOptions): Promise<SendResult> {
+  private async sendInner(input: string | NotifyOptions | V1NotifyOptions): Promise<SendResult> {
     if (this.o.disabled) return failure({ code: 'disabled', message: 'disabled, not sending' })
     if (this.mode === 'none') return failure({ code: 'not_configured', message: 'pass a v2 `key` (or, deprecated, idChat + secret)' })
 
-    const options: NotifyOptions = typeof input === 'string' ? { text: input } : isObject(input) ? input : {}
-    const merged: NotifyOptions = {
+    const options: V1NotifyOptions = typeof input === 'string' ? { text: input } : isObject(input) ? input : {}
+    const merged: V1NotifyOptions = {
       ...options,
       source: options.source ?? this.o.source,
       env: options.env ?? this.o.env,
@@ -292,14 +292,14 @@ export class PushNotice {
   }
 
   /** Deprecated v1 transport: title/buttons/link/etc. are v2-only and ignored. */
-  private async sendV1(o: NotifyOptions): Promise<SendResult> {
+  private async sendV1(o: V1NotifyOptions): Promise<SendResult> {
     const { result } = await postV1({
       namespace: o.source,
       text: o.text,
       level: (o.level ?? 'info'),
       idChat: this.o.idChat,
       secret: this.o.secret,
-      idThread: this.o.idThread,
+      idThread: o.topic ?? this.o.idThread,
       env: o.env,
       silent: o.silent,
       clean: o.clean,

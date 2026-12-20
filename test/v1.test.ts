@@ -64,3 +64,24 @@ test('class in v1 mode (idChat + secret) sends the v1 body and resolves the new 
   assert.equal(noSource.error?.code, 'MissingNamespace')
   assert.equal(m.calls.length, 1)
 })
+
+test('v1 mode: per-call topic overrides client idThread, as on main', async () => {
+  const m = mockFetch({ status: 200, body: { status: 'ok' } })
+  const pn = new PushNotice({ idChat: 123, secret: 's3cret', idThread: 5, source: 'src', fetch: m.fetch })
+  await pn.send({ text: 'a', topic: 9 })
+  await pn.info('b', { topic: 11 })
+  await pn.send('c')
+  assert.equal(m.calls[0].body.idThread, 9)
+  assert.equal(m.calls[1].body.idThread, 11)
+  assert.equal(m.calls[2].body.idThread, 5)
+})
+
+test('v2 mode never sends chat/topic even if passed untyped', async () => {
+  const m = mockFetch({ status: 200, body: { id: 'evt_1', status: 'accepted' } })
+  const pn = new PushNotice({ key: 'pn_key', fetch: m.fetch })
+  await pn.send({ text: 'x', topic: 9, chat: 1 } as any)
+  assert.equal(m.calls[0].url, 'https://api.pushnotice.chat/v2/notify')
+  assert.equal('topic' in m.calls[0].body, false)
+  assert.equal('chat' in m.calls[0].body, false)
+  assert.equal('idThread' in m.calls[0].body, false)
+})

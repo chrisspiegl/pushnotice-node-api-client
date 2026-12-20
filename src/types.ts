@@ -59,8 +59,17 @@ export interface NotifyOptions {
   to?: string | string[]
 }
 
+/**
+ * Deprecated v1 mode only: v1 clients additionally accept a per-call Telegram forum `topic`
+ * (overrides the client `idThread`). Never sent by the v2 transport.
+ */
+export interface V1NotifyOptions extends NotifyOptions {
+  topic?: number
+}
+
 /** Options accepted by `pn.info()` etc. (the level is fixed by the method). */
 export type LevelOptions = Omit<NotifyOptions, 'text' | 'level'>
+export type V1LevelOptions = Omit<V1NotifyOptions, 'text' | 'level'>
 
 export interface ErrorInfo {
   code: string

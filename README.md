@@ -200,7 +200,7 @@ What changed in 1.0 for v1 callers (all bug fixes):
 * An empty or missing `text` is now rejected (the old check could never trigger).
 * `fetch` is native, with a 5 s timeout (`timeout` option, ms). Calls never throw.
 
-The class also has a v1 mode for gradual migration: `new PushNotice({ idChat, secret, source: 'namespace' })`. It uses the new result shape; v2-only options (`title`, `buttons`, …) are ignored.
+The class also has a v1 mode for gradual migration: `new PushNotice({ idChat, secret, source: 'namespace' })`. It uses the new result shape; v2-only options (`title`, `buttons`, …) are ignored. In v1 mode a per-call `topic` (Telegram forum topic) is still accepted and overrides `idThread`; it is never sent in v2.
 
 ## Development
 
