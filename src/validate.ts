@@ -23,6 +23,9 @@ function validateLink(l: unknown, field: string): ErrorInfo | undefined {
   return undefined
 }
 
+const TO_HANDLE = /^[a-z0-9_-]{1,32}$/
+const TO_MESSAGE = 'to handles are 1 to 32 characters a-z, 0-9, _ and -'
+
 export function toEpochOrIso(value: Date | string | number): string | number | undefined {
   if (value instanceof Date) return Number.isNaN(value.getTime()) ? undefined : value.toISOString()
   if (typeof value === 'number') return Number.isFinite(value) ? value : undefined
@@ -67,6 +70,25 @@ export function buildNotifyBody(o: NotifyOptions): { body: Record<string, unknow
     }
 
     body.env = o.env.toLowerCase()
+  }
+
+  if (o.type !== undefined) {
+    if (!isString(o.type) || o.type.length === 0 || o.type.length > 64 || /[^a-z\d._:-]/i.test(o.type)) {
+      return { error: fail('type', 'type must be 1..64 characters of letters, digits and . _ : -') }
+    }
+
+    body.type = o.type.toLowerCase()
+  }
+
+  if (o.to !== undefined) {
+    // Same rule as the server: a string may hold comma separated handles; 1..5 handles of 1..32 [a-z0-9_-].
+    const raw: unknown[] = Array.isArray(o.to) ? o.to : isString(o.to) ? o.to.split(',') : [o.to]
+    if (!raw.every(isString)) return { error: fail('to', TO_MESSAGE) }
+    const handles = (raw as string[]).map(h => h.trim().toLowerCase())
+    if (handles.length === 0 || handles.length > 5) return { error: fail('to', 'to must be one handle or 1..5 handles') }
+    if (!handles.every(h => TO_HANDLE.test(h))) return { error: fail('to', TO_MESSAGE) }
+
+    body.to = o.to
   }
 
   for (const key of ['chat', 'topic'] as const) {
@@ -155,6 +177,14 @@ export function buildNotifyBody(o: NotifyOptions): { body: Record<string, unknow
 
   if (o.idempotencyKey !== undefined && (!isString(o.idempotencyKey) || o.idempotencyKey.length === 0 || o.idempotencyKey.length > 255 || /[^\x20-\x7E]/.test(o.idempotencyKey))) {
     return { error: fail('idempotencyKey', 'idempotencyKey must be 1..255 printable ASCII characters') }
+  }
+
+  if (o.idempotency_key !== undefined) {
+    if (!isString(o.idempotency_key) || o.idempotency_key.length === 0 || o.idempotency_key.length > 255 || /[^\x20-\x7E]/.test(o.idempotency_key)) {
+      return { error: fail('idempotency_key', 'idempotency_key must be 1..255 printable ASCII characters') }
+    }
+
+    body.idempotency_key = o.idempotency_key
   }
 
   return { body }

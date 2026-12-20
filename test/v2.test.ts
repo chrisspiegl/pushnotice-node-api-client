@@ -164,23 +164,25 @@ test('disabled and missing config never call fetch', async () => {
 test('heartbeat by token and by URL, with status and output', async () => {
   const m = mockFetch({ status: 200, body: { ok: true } })
   const pn = new PushNotice({ key, fetch: m.fetch })
-  assert.deepEqual(await pn.heartbeat('pn_hb_abc_secret', { status: 'fail', output: 'boom' }), { ok: true, status: 200 })
-  assert.equal(m.calls[0].url, 'https://api.pushnotice.chat/v2/heartbeat/pn_hb_abc_secret')
+  assert.deepEqual(await pn.heartbeat('pn_hrtbt_Xq3v9KpL2mN8rT4wY6zB1cD5fG7hJ0kM2nP4qR6s0EWy3k', { status: 'fail', output: 'boom' }), { ok: true, status: 200 })
+  assert.equal(m.calls[0].url, 'https://api.pushnotice.chat/v2/heartbeat/pn_hrtbt_Xq3v9KpL2mN8rT4wY6zB1cD5fG7hJ0kM2nP4qR6s0EWy3k')
   assert.deepEqual(m.calls[0].body, { status: 'fail', output: 'boom' })
   assert.equal(m.calls[0].headers.authorization, undefined)
 
-  await pn.heartbeat('https://api.pushnotice.chat/v2/heartbeat/pn_hb_x_y')
-  assert.equal(m.calls[1].url, 'https://api.pushnotice.chat/v2/heartbeat/pn_hb_x_y')
+  await pn.heartbeat('https://api.pushnotice.chat/v2/heartbeat/pn_hrtbt_xy')
+  assert.equal(m.calls[1].url, 'https://api.pushnotice.chat/v2/heartbeat/pn_hrtbt_xy')
 
-  const tail = await pn.heartbeat('pn_hb_a_b', { output: `${'a'.repeat(5000)}END` })
+  const tail = await pn.heartbeat('pn_hrtbt_ab', { output: `${'a'.repeat(5000)}END` })
   assert.equal(tail.ok, true)
   assert.equal(m.calls[2].body.output.length, 4096)
   assert.ok(m.calls[2].body.output.endsWith('END'))
 
   assert.equal((await pn.heartbeat('nonsense')).error?.code, 'invalid_input')
-  assert.equal((await pn.heartbeat('pn_hb_a_b', { status: 'weird' as any })).error?.code, 'invalid_input')
+  assert.equal((await pn.heartbeat('pn_hb_ab')).error?.code, 'invalid_input') // old prefix
+  assert.equal((await pn.heartbeat('pn_hrtbt_a_b')).error?.code, 'invalid_input')
+  assert.equal((await pn.heartbeat('pn_hrtbt_ab', { status: 'weird' as any })).error?.code, 'invalid_input')
   assert.equal(m.calls.length, 3)
 
-  const down = await new PushNotice({ key, fetch: mockFetch({ status: 404, body: { error: { code: 'not_found', message: 'nope' } } }).fetch }).heartbeat('pn_hb_a_b')
+  const down = await new PushNotice({ key, fetch: mockFetch({ status: 404, body: { error: { code: 'not_found', message: 'nope' } } }).fetch }).heartbeat('pn_hrtbt_ab')
   assert.deepEqual(down, { ok: false, status: 404, error: { code: 'not_found', message: 'nope' } })
 })

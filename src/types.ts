@@ -44,8 +44,23 @@ export interface NotifyOptions {
   expires_in?: string | number
   /** Stored for the dashboard only (JSON, max 4 KB). */
   meta?: Record<string, unknown>
-  /** Sent as `Idempotency-Key` header: retries with the same key never send twice. */
+  /** Sent as `Idempotency-Key` header: retries with the same key never send twice. (In `notifyBatch` items it is sent as `idempotency_key` instead.) */
   idempotencyKey?: string
+  /**
+   * Client-chosen id, sent in the request body (v2 routing, internal beta). The same key sent twice creates one
+   * event; the repeat answers with the original id and `replayed: true`. Works per item in `notifyBatch`.
+   */
+  idempotency_key?: string
+  /**
+   * Event type, e.g. `billing.invoice_paid` (v2 routing, internal beta). Max 64 chars of `[a-z0-9._:-]`, lowercased.
+   * Matched by project routes and shown in the header after `source`.
+   */
+  type?: string
+  /**
+   * Destination handle or 1..5 handles (v2 routing, internal beta, project keys). A wish, not an order:
+   * unknown or not-allowed handles are dropped by the server with a warning on the event.
+   */
+  to?: string | string[]
 }
 
 /** Options accepted by `pn.info()` etc. (the level is fixed by the method). */
@@ -57,16 +72,78 @@ export interface ErrorInfo {
   field?: string
 }
 
+/** Public event id (`evt_` + 16 `[a-z0-9]`). Treat ids as opaque strings. */
+export type EventId = `evt_${string}`
+/** Public delivery id (`dlv_` + 16 `[a-z0-9]`). Treat ids as opaque strings. */
+export type NotificationId = `dlv_${string}`
+/** Public batch id (`bch_…`). */
+export type BatchId = `bch_${string}`
+
 export interface SendResult {
   ok: boolean
   /** HTTP status, or 0 when nothing was sent (invalid input, disabled, network error, timeout). */
   status: number
-  /** Notification id (v2). */
-  id?: number | string
+  /** v2 id: a string like `evt_…` (project keys) or `dlv_…`; older/classic responses may still carry an integer. Opaque. */
+  id?: EventId | NotificationId | number | string
+  /** True when the server recognised the `idempotency_key` and answered with the original id without sending again. */
+  replayed?: boolean
   /** v2 only: what the server did with it. */
   state?: 'queued' | 'collapsed' | 'muted'
   error?: ErrorInfo
   /** Seconds, set on HTTP 429 when the server sent `Retry-After`. */
+  retryAfter?: number
+}
+
+/** One entry of `notifyBatch().items`, in the order the items were passed in. */
+export type BatchItemResult =
+  | { index: number; status: 'accepted'; id: EventId | NotificationId | string; replayed?: boolean }
+  | { index: number; status: 'rejected'; error: ErrorInfo }
+
+export interface BatchResult {
+  /** True when the server accepted the batch (HTTP 202) with at least one accepted item. */
+  ok: boolean
+  /** HTTP status, or 0 when nothing was sent (all items invalid, disabled, network error, timeout). */
+  status: number
+  /** Batch id (`bch_…`). */
+  batch?: BatchId | string
+  accepted: number
+  rejected: number
+  /**
+   * Per-item outcome with the index into the array you passed. Items rejected locally (invalid input) are
+   * included as `rejected` and were never sent. If the request itself failed (`ok: false` with a network or
+   * HTTP error) only locally rejected items are listed, unless the server answered with per-item errors
+   * (HTTP 400 `batch_rejected`), which are then listed too.
+   */
+  items: BatchItemResult[]
+  /** Set when the request as a whole failed (envelope error, all items invalid, 401, 429, network). */
+  error?: ErrorInfo
+  retryAfter?: number
+}
+
+export interface EventDelivery {
+  id: NotificationId | string
+  to?: string
+  status: string
+  route?: string | null
+  forced?: boolean
+  escalated?: boolean
+  [key: string]: unknown
+}
+
+export interface EventInfo {
+  id: EventId | string
+  status: string
+  routed_at?: string | number | null
+  warnings?: unknown[]
+  deliveries?: EventDelivery[]
+  [key: string]: unknown
+}
+
+export interface EventResult {
+  ok: boolean
+  status: number
+  event?: EventInfo
+  error?: ErrorInfo
   retryAfter?: number
 }
 
