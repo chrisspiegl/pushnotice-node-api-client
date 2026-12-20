@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.0.0-beta.3
 
 ### Added
 - **Internal beta:** server-side routing support for API v2 project keys.
