@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Removed
+- **Breaking (v2):** the `chat` and `topic` options are removed from `NotifyOptions`, together with their validation. Every v2 key is now a project key; pick a destination with `to` (a handle or 1..5 handles) or let the project's routing decide. The v1 API (`idChat`/`secret`/`idThread`) is unchanged; in v1 mode the per-call `topic` option no longer exists, use the `idThread` client option.
+
+This must ship together with the server change that removes `chat`/`topic` from `/v2/notify`.
+
 ## 1.0.0-beta.3
 
 ### Added

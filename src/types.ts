@@ -22,10 +22,6 @@ export interface NotifyOptions {
   source?: string
   /** Overrides the client default `env`. */
   env?: string
-  /** Telegram forum topic id. */
-  topic?: number
-  /** Chat id; must equal the key's chat. Normally not needed. */
-  chat?: number
   format?: 'markdown' | 'html' | 'plain'
   /** Rows (max 3) of buttons (max 3 per row). */
   buttons?: Button[][]

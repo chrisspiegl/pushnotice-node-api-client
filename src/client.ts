@@ -299,7 +299,7 @@ export class PushNotice {
       level: (o.level ?? 'info'),
       idChat: this.o.idChat,
       secret: this.o.secret,
-      idThread: o.topic ?? this.o.idThread,
+      idThread: this.o.idThread,
       env: o.env,
       silent: o.silent,
       clean: o.clean,

@@ -53,7 +53,6 @@ Fire and forget is fine: every call resolves, nothing throws, so you can skip `a
 | `title` | string | ≤ 256 |
 | `level` | string | `debug info success warn error critical` or any `[a-z0-9]{1,10}` |
 | `source`, `env` | string | override the client defaults |
-| `topic` | integer | Telegram forum topic |
 | `format` | `markdown` (default) `html` `plain` | |
 | `buttons` | `Button[][]` | ≤ 3 rows × 3. `{text, url}`, `{text, copy}`, `{text, action: 'ack' \| 'mute:1h' \| 'mute:24h'}` |
 | `link` | `{url, label?}` or array | shorthand for a row of url buttons |
@@ -66,7 +65,7 @@ Fire and forget is fine: every call resolves, nothing throws, so you can skip `a
 | `meta` | object ≤ 4 KB | stored for the dashboard only |
 | `idempotencyKey` | string | sent as `Idempotency-Key`; retries never double-send |
 | `type` | string | **internal beta.** Event type for routing, e.g. `billing.invoice_paid`. ≤ 64 of `[a-z0-9._:-]`, lowercased |
-| `to` | string or string[] | **internal beta.** Destination handle(s), 1..5, project keys only. A wish: unknown or not-allowed handles are dropped by the server |
+| `to` | string or string[] | Destination handle(s), 1..5. Every v2 key is a project key; without `to` the project's routing decides. A wish: unknown or not-allowed handles are dropped by the server. There are no `chat`/`topic` options |
 | `idempotency_key` | string | **internal beta.** Client-chosen id sent in the body (works per item in `notifyBatch`). A repeat returns the original id with `replayed: true` |
 
 ### Routing: `type`, `to`, batch and event status (internal beta)
