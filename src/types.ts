@@ -72,18 +72,18 @@ export interface ErrorInfo {
   field?: string
 }
 
-/** Public event id (`ev_` + 22 base62). Treat ids as opaque strings. */
-export type EventId = `ev_${string}`
-/** Public delivery id (`nt_` + 22 base62). Treat ids as opaque strings. */
-export type NotificationId = `nt_${string}`
-/** Public batch id (`bt_…`). */
-export type BatchId = `bt_${string}`
+/** Public event id (`evt_` + 16 `[a-z0-9]`). Treat ids as opaque strings. */
+export type EventId = `evt_${string}`
+/** Public delivery id (`dlv_` + 16 `[a-z0-9]`). Treat ids as opaque strings. */
+export type NotificationId = `dlv_${string}`
+/** Public batch id (`bch_…`). */
+export type BatchId = `bch_${string}`
 
 export interface SendResult {
   ok: boolean
   /** HTTP status, or 0 when nothing was sent (invalid input, disabled, network error, timeout). */
   status: number
-  /** v2 id: a string like `ev_…` (project keys) or `nt_…`; older/classic responses may still carry an integer. Opaque. */
+  /** v2 id: a string like `evt_…` (project keys) or `dlv_…`; older/classic responses may still carry an integer. Opaque. */
   id?: EventId | NotificationId | number | string
   /** True when the server recognised the `idempotency_key` and answered with the original id without sending again. */
   replayed?: boolean
@@ -104,7 +104,7 @@ export interface BatchResult {
   ok: boolean
   /** HTTP status, or 0 when nothing was sent (all items invalid, disabled, network error, timeout). */
   status: number
-  /** Batch id (`bt_…`). */
+  /** Batch id (`bch_…`). */
   batch?: BatchId | string
   accepted: number
   rejected: number

@@ -110,7 +110,7 @@ export class PushNotice {
     try {
       if (this.o.disabled) return failure({ code: 'disabled', message: 'disabled, not sending' })
       if (this.mode !== 'v2') return failure({ code: 'not_configured', message: 'getEvent needs a v2 `key`' })
-      if (typeof id !== 'string' || id.length === 0 || id.length > 128) return failure({ code: 'invalid_input', field: 'id', message: 'id must be a non-empty event id like ev_…' })
+      if (typeof id !== 'string' || id.length === 0 || id.length > 128) return failure({ code: 'invalid_input', field: 'id', message: 'id must be a non-empty event id like evt_…' })
 
       const response = await request(this.fetchImpl, `${this.baseUrl}/v2/events/${encodeURIComponent(id)}`, {
         method: 'GET',
@@ -134,7 +134,7 @@ export class PushNotice {
     }
   }
 
-  /** Ping a heartbeat by token (`pn_hb_…`) or full URL. v2 only. Never throws. */
+  /** Ping a heartbeat by token (`pn_hrtbt_…`) or full URL. v2 only. Never throws. */
   async heartbeat(tokenOrUrl: string, options: HeartbeatOptions = {}): Promise<HeartbeatResult> {
     try {
       if (this.o.disabled) return failure({ code: 'disabled', message: 'disabled, not sending' })
@@ -145,10 +145,10 @@ export class PushNotice {
       let url: string
       if (/^https?:\/\//i.test(tokenOrUrl)) {
         url = tokenOrUrl
-      } else if (/^pn_hb_[\w-]+$/.test(tokenOrUrl)) {
+      } else if (/^pn_hrtbt_[A-Za-z0-9]+$/.test(tokenOrUrl)) {
         url = `${this.baseUrl}/v2/heartbeat/${tokenOrUrl}`
       } else {
-        return failure({ code: 'invalid_input', field: 'token', message: 'heartbeat token must look like pn_hb_… or be an http(s) URL' })
+        return failure({ code: 'invalid_input', field: 'token', message: 'heartbeat token must look like pn_hrtbt_… or be an http(s) URL' })
       }
 
       const output = options.output && options.output.length > 4096 ? options.output.slice(-4096) : options.output

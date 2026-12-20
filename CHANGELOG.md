@@ -8,10 +8,11 @@
   - `idempotency_key` option sent in the request body; a repeat answers with the original id and `replayed: true` (new `SendResult.replayed`).
   - `pn.notifyBatch(items)` for `POST /v2/notify/batch` (1..50 items): typed per-item results (`accepted` with `id` and `replayed`, or `rejected` with `error`) in caller order, plus `batch`, `accepted` and `rejected`. Invalid items are rejected locally and never block the valid ones. When the server rejects every sent item (HTTP 400 `batch_rejected`) the result is `ok: false` but still lists the server's per-item errors in `items`. Never throws.
   - `pn.getEvent(id)` for `GET /v2/events/:id` (status, warnings, deliveries).
-  - Types `EventId` (`ev_…`), `NotificationId` (`nt_…`), `BatchId`, `BatchResult`, `BatchItemResult`, `EventInfo`, `EventResult`.
+  - Types `EventId` (`evt_…`), `NotificationId` (`dlv_…`), `BatchId` (`bch_…`), `BatchResult`, `BatchItemResult`, `EventInfo`, `EventResult`.
 
 ### Changed
-- `SendResult.id` is documented as an opaque string (`ev_…` / `nt_…`); integers from classic keys are still passed through. No behaviour change for existing calls; v1 usage is unchanged.
+- `pn.heartbeat(token)` takes the new heartbeat tokens `pn_hrtbt_…` (the server's new token format; old `pn_hb_…` tokens no longer work on the server and are rejected locally as `invalid_input`). Only the prefix and charset are checked; the token's checksum is the server's business.
+- `SendResult.id` is documented as an opaque string (`evt_…` / `dlv_…`); integers from classic keys are still passed through. No behaviour change for existing calls; v1 usage is unchanged.
 
 ## 1.0.0-beta.2
 

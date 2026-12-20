@@ -6,10 +6,10 @@ import { mockFetch } from './helpers.js'
 const key = 'pn_live_test'
 
 test('type is lowercased and to accepts a string or an array', async () => {
-  const m = mockFetch({ status: 202, body: { id: 'ev_abc', status: 'accepted' } })
+  const m = mockFetch({ status: 202, body: { id: 'evt_abc', status: 'accepted' } })
   const pn = new PushNotice({ key, fetch: m.fetch })
   const r = await pn.send({ text: 'x', type: 'Billing.Invoice_Paid', to: 'chris' })
-  assert.deepEqual(r, { ok: true, status: 202, id: 'ev_abc', state: 'accepted' as any })
+  assert.deepEqual(r, { ok: true, status: 202, id: 'evt_abc', state: 'accepted' as any })
   assert.equal(m.calls[0].body.type, 'billing.invoice_paid')
   assert.equal(m.calls[0].body.to, 'chris')
   await pn.send({ text: 'x', to: ['a', 'b'] })
@@ -46,12 +46,12 @@ test('type and to are validated locally and never sent when invalid', async () =
 })
 
 test('body idempotency_key is sent in the body; replayed is surfaced', async () => {
-  const m = mockFetch({ status: 202, body: { id: 'ev_1', status: 'accepted', replayed: true } })
+  const m = mockFetch({ status: 202, body: { id: 'evt_1', status: 'accepted', replayed: true } })
   const r = await new PushNotice({ key, fetch: m.fetch }).send({ text: 'x', idempotency_key: 'invoice-2041-paid' })
   assert.equal(m.calls[0].body.idempotency_key, 'invoice-2041-paid')
   assert.equal(m.calls[0].headers['idempotency-key'], undefined)
   assert.equal(r.replayed, true)
-  assert.equal(r.id, 'ev_1')
+  assert.equal(r.id, 'evt_1')
 })
 
 test('without type/to the body is unchanged (backwards compatible)', async () => {
@@ -72,11 +72,11 @@ test('notifyBatch posts to /v2/notify/batch and maps accepted and rejected items
   const m = mockFetch({
     status: 202,
     body: {
-      batch: 'bt_1', accepted: 2, rejected: 1,
+      batch: 'bch_1', accepted: 2, rejected: 1,
       items: [
-        { index: 0, id: 'ev_a', status: 'accepted' },
+        { index: 0, id: 'evt_a', status: 'accepted' },
         { index: 1, status: 'rejected', error: { code: 'invalid_field', field: 'level', message: 'bad level' } },
-        { index: 2, id: 'ev_c', status: 'accepted', replayed: true },
+        { index: 2, id: 'evt_c', status: 'accepted', replayed: true },
       ],
     },
   })
@@ -93,16 +93,16 @@ test('notifyBatch posts to /v2/notify/batch and maps accepted and rejected items
   assert.equal(m.calls[0].body.notifications[2].text, 'plain string')
   assert.equal(r.ok, true)
   assert.equal(r.status, 202)
-  assert.equal(r.batch, 'bt_1')
+  assert.equal(r.batch, 'bch_1')
   assert.equal(r.accepted, 2)
   assert.equal(r.rejected, 1)
-  assert.deepEqual(r.items[0], { index: 0, status: 'accepted', id: 'ev_a' })
+  assert.deepEqual(r.items[0], { index: 0, status: 'accepted', id: 'evt_a' })
   assert.deepEqual(r.items[1], { index: 1, status: 'rejected', error: { code: 'invalid_field', message: 'bad level', field: 'level' } })
-  assert.deepEqual(r.items[2], { index: 2, status: 'accepted', id: 'ev_c', replayed: true })
+  assert.deepEqual(r.items[2], { index: 2, status: 'accepted', id: 'evt_c', replayed: true })
 })
 
 test('notifyBatch: camelCase idempotencyKey becomes the body field, no header', async () => {
-  const m = mockFetch({ status: 202, body: { batch: 'bt_1', accepted: 1, rejected: 0, items: [{ index: 0, id: 'ev_a', status: 'accepted' }] } })
+  const m = mockFetch({ status: 202, body: { batch: 'bch_1', accepted: 1, rejected: 0, items: [{ index: 0, id: 'evt_a', status: 'accepted' }] } })
   await new PushNotice({ key, fetch: m.fetch }).notifyBatch([{ text: 'x', idempotencyKey: 'k1' }])
   assert.equal(m.calls[0].body.notifications[0].idempotency_key, 'k1')
   assert.equal(m.calls[0].body.notifications[0].idempotencyKey, undefined)
@@ -112,7 +112,7 @@ test('notifyBatch: camelCase idempotencyKey becomes the body field, no header', 
 test('notifyBatch: locally invalid items are reported and not sent, indexes stay the caller\'s', async () => {
   const m = mockFetch({
     status: 202,
-    body: { batch: 'bt_1', accepted: 2, rejected: 0, items: [{ index: 0, id: 'ev_a', status: 'accepted' }, { index: 1, id: 'ev_b', status: 'accepted' }] },
+    body: { batch: 'bch_1', accepted: 2, rejected: 0, items: [{ index: 0, id: 'evt_a', status: 'accepted' }, { index: 1, id: 'evt_b', status: 'accepted' }] },
   })
   const r = await new PushNotice({ key, fetch: m.fetch }).notifyBatch([{ text: 'a' }, { text: '' }, { text: 'b' }])
   assert.equal(m.calls[0].body.notifications.length, 2)
@@ -122,7 +122,7 @@ test('notifyBatch: locally invalid items are reported and not sent, indexes stay
   assert.deepEqual(r.items.map(i => [i.index, i.status]), [[0, 'accepted'], [1, 'rejected'], [2, 'accepted']])
   const bad = r.items[1] as { error: { field: string } }
   assert.equal(bad.error.field, 'text')
-  assert.equal((r.items[2] as { id: string }).id, 'ev_b')
+  assert.equal((r.items[2] as { id: string }).id, 'evt_b')
 })
 
 test('notifyBatch: all items invalid sends nothing', async () => {
@@ -165,12 +165,12 @@ test('notifyBatch: envelope errors, 401, 429 and network failures never throw', 
 
 test('getEvent GETs /v2/events/:id with the bearer key', async () => {
   const event = {
-    id: 'ev_3k9x', status: 'routed', routed_at: '2026-12-20T10:00:00Z', warnings: [],
-    deliveries: [{ id: 'nt_1', to: 'chris', status: 'sent', route: 'billing', forced: false, escalated: false }],
+    id: 'evt_3k9x', status: 'routed', routed_at: '2026-12-20T10:00:00Z', warnings: [],
+    deliveries: [{ id: 'dlv_1', to: 'chris', status: 'sent', route: 'billing', forced: false, escalated: false }],
   }
   const m = mockFetch({ status: 200, body: event })
-  const r = await new PushNotice({ key, fetch: m.fetch }).getEvent('ev_3k9x')
-  assert.equal(m.calls[0].url, 'https://api.pushnotice.chat/v2/events/ev_3k9x')
+  const r = await new PushNotice({ key, fetch: m.fetch }).getEvent('evt_3k9x')
+  assert.equal(m.calls[0].url, 'https://api.pushnotice.chat/v2/events/evt_3k9x')
   assert.equal(m.calls[0].init.method, 'GET')
   assert.equal(m.calls[0].headers.authorization, `Bearer ${key}`)
   assert.equal(r.ok, true)
@@ -180,20 +180,20 @@ test('getEvent GETs /v2/events/:id with the bearer key', async () => {
 test('getEvent encodes the id, reports errors and validates input', async () => {
   const m = mockFetch({ status: 404, body: { error: { code: 'not_found', message: 'no such event' } } })
   const pn = new PushNotice({ key, fetch: m.fetch })
-  const r = await pn.getEvent('ev_a/../b')
-  assert.equal(m.calls[0].url, 'https://api.pushnotice.chat/v2/events/ev_a%2F..%2Fb')
+  const r = await pn.getEvent('evt_a/../b')
+  assert.equal(m.calls[0].url, 'https://api.pushnotice.chat/v2/events/evt_a%2F..%2Fb')
   assert.equal(r.ok, false)
   assert.equal(r.status, 404)
   assert.equal(r.error?.code, 'not_found')
   assert.equal((await pn.getEvent('')).error?.field, 'id')
-  assert.equal((await new PushNotice({ fetch: m.fetch }).getEvent('ev_x')).error?.code, 'not_configured')
-  assert.equal((await new PushNotice({ key, disabled: true, fetch: m.fetch }).getEvent('ev_x')).error?.code, 'disabled')
+  assert.equal((await new PushNotice({ fetch: m.fetch }).getEvent('evt_x')).error?.code, 'not_configured')
+  assert.equal((await new PushNotice({ key, disabled: true, fetch: m.fetch }).getEvent('evt_x')).error?.code, 'disabled')
   assert.equal(m.calls.length, 1)
-  assert.equal((await new PushNotice({ key, fetch: mockFetch({ throws: new Error('x') }).fetch }).getEvent('ev_x')).error?.code, 'network_error')
+  assert.equal((await new PushNotice({ key, fetch: mockFetch({ throws: new Error('x') }).fetch }).getEvent('evt_x')).error?.code, 'network_error')
 })
 
 test('to follows the server rule: comma separated strings, trimmed, case-insensitive, 1..32 of [a-z0-9_-]', async () => {
-  const m = mockFetch({ status: 202, body: { id: 'ev_abc', status: 'accepted' } })
+  const m = mockFetch({ status: 202, body: { id: 'evt_abc', status: 'accepted' } })
   const pn = new PushNotice({ key, fetch: m.fetch })
   for (const to of ['Chris', 'ops, billing', 'a_b-c', 'a'.repeat(32), ['A', ' b '], 'a,b,c,d,e']) {
     const r = await pn.send({ text: 'x', to: to as any })
@@ -210,7 +210,7 @@ test('notifyBatch: a 400 with per-item errors surfaces them, mapped to the calle
     status: 400,
     body: {
       error: { code: 'batch_rejected', message: 'No notification in the batch was valid; see items' },
-      batch: 'bt_1',
+      batch: 'bch_1',
       items: [
         { index: 0, status: 'rejected', error: { code: 'unknown_destination', field: 'to', message: 'no destination ops' } },
         { index: 1, status: 'rejected', error: { code: 'invalid_input', field: 'type', message: 'bad' } },

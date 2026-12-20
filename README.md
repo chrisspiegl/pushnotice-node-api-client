@@ -71,12 +71,12 @@ Fire and forget is fine: every call resolves, nothing throws, so you can skip `a
 
 ### Routing: `type`, `to`, batch and event status (internal beta)
 
-> **Internal beta:** server-side routing (projects, routes, `type`, `to`, batch, event status) is only available to beta users and may change. Classic keys keep working exactly as before. Ids are opaque strings (`ev_…` for events, `nt_…` for deliveries); do not parse them.
+> **Internal beta:** server-side routing (projects, routes, `type`, `to`, batch, event status) is only available to beta users and may change. Classic keys keep working exactly as before. Ids are opaque strings (`evt_…` for events, `dlv_…` for deliveries, `bch_…` for batches); do not parse them.
 
 ```js
 // With a project key the server routes by project rules; `to` is optional
 const sent = await pn.send({ text: 'Invoice 2041 paid', type: 'billing.invoice_paid', to: ['chris', 'ops'] })
-// → { ok: true, status: 202, id: 'ev_4fQx9TmB2kLr8VdN1aZcYe', state: 'accepted' }
+// → { ok: true, status: 202, id: 'evt_4fqx9tmb2klr8vdn', state: 'accepted' }
 
 // Client-chosen id: sending it twice creates one event and answers `replayed: true`
 await pn.send({ text: 'Invoice 2041 paid', idempotency_key: 'invoice-2041-paid' })
@@ -87,14 +87,14 @@ const batch = await pn.notifyBatch([
   { source: 'system', type: 'system.db_timeout', level: 'error', text: 'DB timeout on /checkout' },
   { to: 'chris', title: 'Nightly import', text: '3,204 rows imported' },
 ])
-// → { ok, status: 202, batch: 'bt_…', accepted: 2, rejected: 1, items: [
-//      { index: 0, status: 'accepted', id: 'ev_…', replayed?: true },
+// → { ok, status: 202, batch: 'bch_…', accepted: 2, rejected: 1, items: [
+//      { index: 0, status: 'accepted', id: 'evt_…', replayed?: true },
 //      { index: 1, status: 'rejected', error: { code, field?, message } }, … ] }
 for (const item of batch.items) if (item.status === 'rejected') console.warn(item.index, item.error.message)
 
 // Where did it go?
 const { event } = await pn.getEvent(sent.id as string)
-// → { id, status, routed_at, warnings, deliveries: [{ id: 'nt_…', to, status, route, forced, escalated }] }
+// → { id, status, routed_at, warnings, deliveries: [{ id: 'dlv_…', to, status, route, forced, escalated }] }
 ```
 
 `notifyBatch(items)` items are `NotifyOptions` (or plain strings) and use the client's `source`/`env` defaults. Each item is validated locally too: invalid items come back as `rejected` with their index and are not sent. Retrying: with a per-item `idempotency_key` you can resend the whole batch (accepted items return their original id, `replayed: true`); without keys, resend only the rejected indexes. In batch items, `idempotencyKey` is sent as `idempotency_key` (the `Idempotency-Key` header is not used on batch). If the whole request fails (400 envelope error, 401, 429, network), the result is `ok: false` with `error`; it never throws.
@@ -115,9 +115,9 @@ process.on('uncaughtException', async (err) => {
 ### Heartbeats
 
 ```js
-await pn.heartbeat('pn_hb_abc123_secret')                       // ok ping
-await pn.heartbeat('pn_hb_abc123_secret', { status: 'fail', output: err.message })
-await pn.heartbeat('https://api.pushnotice.chat/v2/heartbeat/pn_hb_abc123_secret') // full URL works too
+await pn.heartbeat('pn_hrtbt_…')                       // ok ping
+await pn.heartbeat('pn_hrtbt_…', { status: 'fail', output: err.message })
+await pn.heartbeat('https://api.pushnotice.chat/v2/heartbeat/pn_hrtbt_…') // full URL works too
 ```
 
 ## Error handling
@@ -128,7 +128,7 @@ Every send resolves to a result object:
 interface SendResult {
   ok: boolean
   status: number          // HTTP status, 0 when nothing was sent
-  id?: string | number    // 'ev_…' / 'nt_…' (opaque string); classic keys may still return an integer
+  id?: string | number    // 'evt_…' / 'dlv_…' (opaque string); classic keys may still return an integer
   replayed?: boolean      // the idempotency_key was already used; nothing was sent again
   state?: 'queued' | 'collapsed' | 'muted'
   error?: { code: string; message: string; field?: string }
