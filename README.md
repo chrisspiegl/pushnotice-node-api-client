@@ -65,6 +65,39 @@ Fire and forget is fine: every call resolves, nothing throws, so you can skip `a
 | `expires_in` | `"30m"`, `"2h"` or seconds | auto-delete (1 min .. 47 h) |
 | `meta` | object ≤ 4 KB | stored for the dashboard only |
 | `idempotencyKey` | string | sent as `Idempotency-Key`; retries never double-send |
+| `type` | string | **internal beta.** Event type for routing, e.g. `billing.invoice_paid`. ≤ 64 of `[a-z0-9._:-]`, lowercased |
+| `to` | string or string[] | **internal beta.** Destination handle(s), 1..5, project keys only. A wish: unknown or not-allowed handles are dropped by the server |
+| `idempotency_key` | string | **internal beta.** Client-chosen id sent in the body (works per item in `notifyBatch`). A repeat returns the original id with `replayed: true` |
+
+### Routing: `type`, `to`, batch and event status (internal beta)
+
+> **Internal beta:** server-side routing (projects, routes, `type`, `to`, batch, event status) is only available to beta users and may change. Classic keys keep working exactly as before. Ids are opaque strings (`ev_…` for events, `nt_…` for deliveries); do not parse them.
+
+```js
+// With a project key the server routes by project rules; `to` is optional
+const sent = await pn.send({ text: 'Invoice 2041 paid', type: 'billing.invoice_paid', to: ['chris', 'ops'] })
+// → { ok: true, status: 202, id: 'ev_4fQx9TmB2kLr8VdN1aZcYe', state: 'accepted' }
+
+// Client-chosen id: sending it twice creates one event and answers `replayed: true`
+await pn.send({ text: 'Invoice 2041 paid', idempotency_key: 'invoice-2041-paid' })
+
+// Several independent notifications in one call (1..50). Valid items are accepted, invalid ones reported.
+const batch = await pn.notifyBatch([
+  { source: 'billing', type: 'billing.invoice_paid', text: 'Invoice 2041 paid', idempotency_key: 'invoice-2041-paid' },
+  { source: 'system', type: 'system.db_timeout', level: 'error', text: 'DB timeout on /checkout' },
+  { to: 'chris', title: 'Nightly import', text: '3,204 rows imported' },
+])
+// → { ok, status: 202, batch: 'bt_…', accepted: 2, rejected: 1, items: [
+//      { index: 0, status: 'accepted', id: 'ev_…', replayed?: true },
+//      { index: 1, status: 'rejected', error: { code, field?, message } }, … ] }
+for (const item of batch.items) if (item.status === 'rejected') console.warn(item.index, item.error.message)
+
+// Where did it go?
+const { event } = await pn.getEvent(sent.id as string)
+// → { id, status, routed_at, warnings, deliveries: [{ id: 'nt_…', to, status, route, forced, escalated }] }
+```
+
+`notifyBatch(items)` items are `NotifyOptions` (or plain strings) and use the client's `source`/`env` defaults. Each item is validated locally too: invalid items come back as `rejected` with their index and are not sent. Retrying: with a per-item `idempotency_key` you can resend the whole batch (accepted items return their original id, `replayed: true`); without keys, resend only the rejected indexes. In batch items, `idempotencyKey` is sent as `idempotency_key` (the `Idempotency-Key` header is not used on batch). If the whole request fails (400 envelope error, 401, 429, network), the result is `ok: false` with `error`; it never throws.
 
 ### Errors from `Error` objects
 
@@ -95,7 +128,8 @@ Every send resolves to a result object:
 interface SendResult {
   ok: boolean
   status: number          // HTTP status, 0 when nothing was sent
-  id?: number | string    // notification id
+  id?: string | number    // 'ev_…' / 'nt_…' (opaque string); classic keys may still return an integer
+  replayed?: boolean      // the idempotency_key was already used; nothing was sent again
   state?: 'queued' | 'collapsed' | 'muted'
   error?: { code: string; message: string; field?: string }
   retryAfter?: number     // seconds, on 429

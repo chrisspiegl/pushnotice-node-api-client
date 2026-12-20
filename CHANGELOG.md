@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- **Internal beta:** server-side routing support for API v2 project keys.
+  - `type` (≤ 64 of `[a-z0-9._:-]`, lowercased) and `to` (handle or 1..5 handles) options, validated locally.
+  - `idempotency_key` option sent in the request body; a repeat answers with the original id and `replayed: true` (new `SendResult.replayed`).
+  - `pn.notifyBatch(items)` for `POST /v2/notify/batch` (1..50 items): typed per-item results (`accepted` with `id` and `replayed`, or `rejected` with `error`) in caller order, plus `batch`, `accepted` and `rejected`. Invalid items are rejected locally and never block the valid ones. Never throws.
+  - `pn.getEvent(id)` for `GET /v2/events/:id` (status, warnings, deliveries).
+  - Types `EventId` (`ev_…`), `NotificationId` (`nt_…`), `BatchId`, `BatchResult`, `BatchItemResult`, `EventInfo`, `EventResult`.
+
+### Changed
+- `SendResult.id` is documented as an opaque string (`ev_…` / `nt_…`); integers from classic keys are still passed through. No behaviour change for existing calls; v1 usage is unchanged.
+
 ## 1.0.0-beta.2
 
 - Release through CI with npm trusted publishing and provenance. No code changes.

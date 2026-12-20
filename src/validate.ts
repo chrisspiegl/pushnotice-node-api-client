@@ -69,6 +69,24 @@ export function buildNotifyBody(o: NotifyOptions): { body: Record<string, unknow
     body.env = o.env.toLowerCase()
   }
 
+  if (o.type !== undefined) {
+    if (!isString(o.type) || o.type.length === 0 || o.type.length > 64 || /[^a-z\d._:-]/i.test(o.type)) {
+      return { error: fail('type', 'type must be 1..64 characters of letters, digits and . _ : -') }
+    }
+
+    body.type = o.type.toLowerCase()
+  }
+
+  if (o.to !== undefined) {
+    const handles: unknown[] = Array.isArray(o.to) ? o.to : [o.to]
+    if (handles.length === 0 || handles.length > 5) return { error: fail('to', 'to must be one handle or an array of 1..5 handles') }
+    for (const h of handles) {
+      if (!isString(h) || h.length === 0 || h.length > 64 || /\s/.test(h)) return { error: fail('to', 'every handle in to must be a non-empty string without spaces (max 64)') }
+    }
+
+    body.to = o.to
+  }
+
   for (const key of ['chat', 'topic'] as const) {
     if (o[key] !== undefined) {
       if (!Number.isInteger(o[key])) return { error: fail(key, `${key} must be an integer`) }
@@ -155,6 +173,14 @@ export function buildNotifyBody(o: NotifyOptions): { body: Record<string, unknow
 
   if (o.idempotencyKey !== undefined && (!isString(o.idempotencyKey) || o.idempotencyKey.length === 0 || o.idempotencyKey.length > 255 || /[^\x20-\x7E]/.test(o.idempotencyKey))) {
     return { error: fail('idempotencyKey', 'idempotencyKey must be 1..255 printable ASCII characters') }
+  }
+
+  if (o.idempotency_key !== undefined) {
+    if (!isString(o.idempotency_key) || o.idempotency_key.length === 0 || o.idempotency_key.length > 255 || /[^\x20-\x7E]/.test(o.idempotency_key)) {
+      return { error: fail('idempotency_key', 'idempotency_key must be 1..255 printable ASCII characters') }
+    }
+
+    body.idempotency_key = o.idempotency_key
   }
 
   return { body }
