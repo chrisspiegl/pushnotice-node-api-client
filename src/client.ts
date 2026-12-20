@@ -93,7 +93,7 @@ export class PushNotice {
   critical(textOrError: string | Error | unknown, options?: V1LevelOptions | LevelOptions) { return this.level('critical', textOrError, options) }
 
   /**
-   * Send several independent notifications in one call (`POST /v2/notify/batch`, 1..50 items, internal beta).
+   * Send several independent notifications in one call (`POST /v2/notify/batch`, 1..50 items).
    * Valid items are accepted, invalid ones are reported per item (also locally: invalid input is never sent).
    * Use `idempotency_key` per item to make resending the whole batch safe. Never throws.
    */
@@ -105,7 +105,7 @@ export class PushNotice {
     }
   }
 
-  /** Look up an event (`GET /v2/events/:id`, internal beta): status, warnings and deliveries. Same project only. Never throws. */
+  /** Look up an event (`GET /v2/events/:id`): status, warnings and deliveries. Same project only. Never throws. */
   async getEvent(id: string): Promise<EventResult> {
     try {
       if (this.o.disabled) return failure({ code: 'disabled', message: 'disabled, not sending' })

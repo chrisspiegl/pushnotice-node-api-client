@@ -6,10 +6,10 @@ import { mockFetch } from './helpers.js'
 const key = 'pn_live_test'
 
 test('send(text) posts to /v2/notify with bearer key and defaults', async () => {
-  const m = mockFetch({ status: 202, body: { id: 42, status: 'queued' } })
+  const m = mockFetch({ status: 202, body: { id: 42, status: 'accepted' } })
   const pn = new PushNotice({ key, source: 'api', env: 'Production', fetch: m.fetch })
   const r = await pn.send('hello')
-  assert.deepEqual(r, { ok: true, status: 202, id: 42, state: 'queued' })
+  assert.deepEqual(r, { ok: true, status: 202, id: 42, state: 'accepted' })
   assert.equal(m.calls[0].url, 'https://api.pushnotice.chat/v2/notify')
   assert.equal(m.calls[0].init.method, 'POST')
   assert.equal(m.calls[0].headers.authorization, `Bearer ${key}`)

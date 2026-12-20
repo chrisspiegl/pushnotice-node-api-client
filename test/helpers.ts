@@ -4,7 +4,7 @@ export interface Call { url: string; init: RequestInit; body: any; headers: Reco
 export function mockFetch(...responses: Array<{ status?: number; body?: unknown; headers?: Record<string, string>; throws?: Error; hang?: boolean }>) {
   const calls: Call[] = []
   const fn = (async (url: string, init: RequestInit) => {
-    const r = responses[Math.min(calls.length, responses.length - 1)] ?? { status: 202, body: { id: 1, status: 'queued' } }
+    const r = responses[Math.min(calls.length, responses.length - 1)] ?? { status: 202, body: { id: 1, status: 'accepted' } }
     calls.push({
       url: String(url),
       init,

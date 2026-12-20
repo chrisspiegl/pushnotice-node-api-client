@@ -64,13 +64,13 @@ Fire and forget is fine: every call resolves, nothing throws, so you can skip `a
 | `expires_in` | `"30m"`, `"2h"` or seconds | auto-delete (1 min .. 47 h) |
 | `meta` | object ≤ 4 KB | stored for the dashboard only |
 | `idempotencyKey` | string | sent as `Idempotency-Key`; retries never double-send |
-| `type` | string | **internal beta.** Event type for routing, e.g. `billing.invoice_paid`. ≤ 64 of `[a-z0-9._:-]`, lowercased |
+| `type` | string | Event type for routing, e.g. `billing.invoice_paid`. ≤ 64 of `[a-z0-9._:-]`, lowercased |
 | `to` | string or string[] | Destination handle(s), 1..5. Every v2 key is a project key; without `to` the project's routing decides. A wish: unknown or not-allowed handles are dropped by the server. There are no `chat`/`topic` options |
-| `idempotency_key` | string | **internal beta.** Client-chosen id sent in the body (works per item in `notifyBatch`). A repeat returns the original id with `replayed: true` |
+| `idempotency_key` | string | Client-chosen id sent in the body (works per item in `notifyBatch`). A repeat returns the original id with `replayed: true` |
 
-### Routing: `type`, `to`, batch and event status (internal beta)
+### Routing: `type`, `to`, batch and event status
 
-> **Internal beta:** server-side routing (projects, routes, `type`, `to`, batch, event status) is only available to beta users and may change. Classic keys keep working exactly as before. Ids are opaque strings (`evt_…` for events, `dlv_…` for deliveries, `bch_…` for batches); do not parse them.
+> Every v2 key is a project key, so server-side routing (`type`, `to`, batch, event status) is available to everyone. v1 is unchanged. Ids are opaque strings (`evt_…` for events, `dlv_…` for deliveries, `bch_…` for batches); do not parse them.
 
 ```js
 // With a project key the server routes by project rules; `to` is optional
@@ -127,9 +127,9 @@ Every send resolves to a result object:
 interface SendResult {
   ok: boolean
   status: number          // HTTP status, 0 when nothing was sent
-  id?: string | number    // 'evt_…' / 'dlv_…' (opaque string); classic keys may still return an integer
+  id?: string | number    // 'evt_…' (opaque string)
   replayed?: boolean      // the idempotency_key was already used; nothing was sent again
-  state?: 'queued' | 'collapsed' | 'muted'
+  state?: 'accepted'     // POST /v2/notify answers 202 { id, status: 'accepted' }
   error?: { code: string; message: string; field?: string }
   retryAfter?: number     // seconds, on 429
 }
