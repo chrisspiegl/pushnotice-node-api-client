@@ -4,9 +4,9 @@
 
 ### Added
 - **Internal beta:** server-side routing support for API v2 project keys.
-  - `type` (≤ 64 of `[a-z0-9._:-]`, lowercased) and `to` (handle or 1..5 handles) options, validated locally.
+  - `type` (≤ 64 of `[a-z0-9._:-]`, lowercased) and `to` options, validated locally with the server's rule: a handle, a comma separated string or an array, 1..5 handles of 1..32 `[a-z0-9_-]` (case-insensitive, trimmed).
   - `idempotency_key` option sent in the request body; a repeat answers with the original id and `replayed: true` (new `SendResult.replayed`).
-  - `pn.notifyBatch(items)` for `POST /v2/notify/batch` (1..50 items): typed per-item results (`accepted` with `id` and `replayed`, or `rejected` with `error`) in caller order, plus `batch`, `accepted` and `rejected`. Invalid items are rejected locally and never block the valid ones. Never throws.
+  - `pn.notifyBatch(items)` for `POST /v2/notify/batch` (1..50 items): typed per-item results (`accepted` with `id` and `replayed`, or `rejected` with `error`) in caller order, plus `batch`, `accepted` and `rejected`. Invalid items are rejected locally and never block the valid ones. When the server rejects every sent item (HTTP 400 `batch_rejected`) the result is `ok: false` but still lists the server's per-item errors in `items`. Never throws.
   - `pn.getEvent(id)` for `GET /v2/events/:id` (status, warnings, deliveries).
   - Types `EventId` (`ev_…`), `NotificationId` (`nt_…`), `BatchId`, `BatchResult`, `BatchItemResult`, `EventInfo`, `EventResult`.
 

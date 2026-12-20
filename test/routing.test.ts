@@ -27,6 +27,11 @@ test('type and to are validated locally and never sent when invalid', async () =
     [{ to: ['a', 'b', 'c', 'd', 'e', 'f'] }, 'to'],
     [{ to: ['ok', ''] }, 'to'],
     [{ to: 'has space' }, 'to'],
+    [{ to: 'a.b' }, 'to'],
+    [{ to: 'a'.repeat(33) }, 'to'],
+    [{ to: 'a,b,c,d,e,f' }, 'to'],
+    [{ to: 'ok,' }, 'to'],
+    [{ to: [1] as any }, 'to'],
     [{ idempotency_key: '' }, 'idempotency_key'],
     [{ idempotency_key: 'é' }, 'idempotency_key'],
   ] as const) {
@@ -185,4 +190,44 @@ test('getEvent encodes the id, reports errors and validates input', async () => 
   assert.equal((await new PushNotice({ key, disabled: true, fetch: m.fetch }).getEvent('ev_x')).error?.code, 'disabled')
   assert.equal(m.calls.length, 1)
   assert.equal((await new PushNotice({ key, fetch: mockFetch({ throws: new Error('x') }).fetch }).getEvent('ev_x')).error?.code, 'network_error')
+})
+
+test('to follows the server rule: comma separated strings, trimmed, case-insensitive, 1..32 of [a-z0-9_-]', async () => {
+  const m = mockFetch({ status: 202, body: { id: 'ev_abc', status: 'accepted' } })
+  const pn = new PushNotice({ key, fetch: m.fetch })
+  for (const to of ['Chris', 'ops, billing', 'a_b-c', 'a'.repeat(32), ['A', ' b '], 'a,b,c,d,e']) {
+    const r = await pn.send({ text: 'x', to: to as any })
+    assert.equal(r.ok, true, `to ${JSON.stringify(to)}`)
+  }
+
+  assert.equal(m.calls[1].body.to, 'ops, billing') // sent as given; the server normalises
+  const bad = await pn.send({ text: 'x', to: 'a.b' })
+  assert.equal(bad.error?.message, 'to handles are 1 to 32 characters a-z, 0-9, _ and -')
+})
+
+test('notifyBatch: a 400 with per-item errors surfaces them, mapped to the caller\'s indexes', async () => {
+  const m = mockFetch({
+    status: 400,
+    body: {
+      error: { code: 'batch_rejected', message: 'No notification in the batch was valid; see items' },
+      batch: 'bt_1',
+      items: [
+        { index: 0, status: 'rejected', error: { code: 'unknown_destination', field: 'to', message: 'no destination ops' } },
+        { index: 1, status: 'rejected', error: { code: 'invalid_input', field: 'type', message: 'bad' } },
+      ],
+    },
+  })
+  const r = await new PushNotice({ key, fetch: m.fetch }).notifyBatch([{ text: 'a', to: 'ops' }, { text: '' }, { text: 'c' }])
+  assert.equal(r.ok, false)
+  assert.equal(r.status, 400)
+  assert.equal(r.error?.code, 'batch_rejected')
+  assert.equal(r.accepted, 0)
+  assert.equal(r.rejected, 3)
+  assert.deepEqual(r.items.map(i => i.index), [0, 1, 2])
+  const first = r.items[0]
+  assert.ok(first.status === 'rejected' && first.error.code === 'unknown_destination' && first.error.field === 'to')
+  const local = r.items[1]
+  assert.ok(local.status === 'rejected' && local.error.field === 'text')
+  const third = r.items[2]
+  assert.ok(third.status === 'rejected' && third.error.field === 'type')
 })

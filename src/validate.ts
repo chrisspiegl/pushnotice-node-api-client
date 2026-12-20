@@ -23,6 +23,9 @@ function validateLink(l: unknown, field: string): ErrorInfo | undefined {
   return undefined
 }
 
+const TO_HANDLE = /^[a-z0-9_-]{1,32}$/
+const TO_MESSAGE = 'to handles are 1 to 32 characters a-z, 0-9, _ and -'
+
 export function toEpochOrIso(value: Date | string | number): string | number | undefined {
   if (value instanceof Date) return Number.isNaN(value.getTime()) ? undefined : value.toISOString()
   if (typeof value === 'number') return Number.isFinite(value) ? value : undefined
@@ -78,11 +81,12 @@ export function buildNotifyBody(o: NotifyOptions): { body: Record<string, unknow
   }
 
   if (o.to !== undefined) {
-    const handles: unknown[] = Array.isArray(o.to) ? o.to : [o.to]
-    if (handles.length === 0 || handles.length > 5) return { error: fail('to', 'to must be one handle or an array of 1..5 handles') }
-    for (const h of handles) {
-      if (!isString(h) || h.length === 0 || h.length > 64 || /\s/.test(h)) return { error: fail('to', 'every handle in to must be a non-empty string without spaces (max 64)') }
-    }
+    // Same rule as the server: a string may hold comma separated handles; 1..5 handles of 1..32 [a-z0-9_-].
+    const raw: unknown[] = Array.isArray(o.to) ? o.to : isString(o.to) ? o.to.split(',') : [o.to]
+    if (!raw.every(isString)) return { error: fail('to', TO_MESSAGE) }
+    const handles = (raw as string[]).map(h => h.trim().toLowerCase())
+    if (handles.length === 0 || handles.length > 5) return { error: fail('to', 'to must be one handle or 1..5 handles') }
+    if (!handles.every(h => TO_HANDLE.test(h))) return { error: fail('to', TO_MESSAGE) }
 
     body.to = o.to
   }

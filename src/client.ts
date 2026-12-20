@@ -205,44 +205,29 @@ export class PushNotice {
 
     if (response.error) return batchFailure(response.error, local)
 
-    if (response.status >= 200 && response.status < 300 && isObject(response.body) && Array.isArray(response.body.items)) {
-      const body = response.body
-      const remote: BatchItemResult[] = []
-      for (const [i, raw] of (body.items as unknown[]).entries()) {
-        if (!isObject(raw)) continue
-        // Server indexes refer to the items we sent; map them back to the caller's indexes.
-        const sentIndex = typeof raw.index === 'number' ? raw.index : i
-        const index = sent[sentIndex]?.index ?? sentIndex
-        if (raw.status === 'accepted') {
-          remote.push({
-            index,
-            status: 'accepted',
-            id: raw.id as string,
-            ...(raw.replayed === true ? { replayed: true } : {}),
-          })
-        } else {
-          remote.push({ index, status: 'rejected', error: isObject(raw.error) ? errorFromBody(response.status, { error: raw.error }) : { code: 'rejected', message: 'item rejected' } })
-        }
-      }
+    const ok2xx = response.status >= 200 && response.status < 300
+    const body = isObject(response.body) ? response.body : undefined
+    // The server lists per-item outcomes on 202 and also on a 400 where every sent item was rejected.
+    const remote = body && Array.isArray(body.items) ? batchItemsFrom(body.items, sent, response.status) : undefined
+    const merged = remote ? [...local, ...remote].sort((a, b) => a.index - b.index) : local
+    const counts = {
+      accepted: merged.filter(m => m.status === 'accepted').length,
+      rejected: merged.filter(m => m.status === 'rejected').length,
+    }
 
-      const merged = [...local, ...remote].sort((a, b) => a.index - b.index)
+    if (ok2xx && body && remote) {
       return {
         ok: true,
         status: response.status,
         ...(typeof body.batch === 'string' ? { batch: body.batch } : {}),
-        accepted: merged.filter(m => m.status === 'accepted').length,
-        rejected: merged.filter(m => m.status === 'rejected').length,
+        ...counts,
         items: merged,
       }
     }
 
     return {
-      ...batchFailure(
-        response.status >= 200 && response.status < 300
-          ? { code: 'invalid_response', message: 'unexpected response body' }
-          : errorFromBody(response.status, response.body),
-        local,
-      ),
+      ...batchFailure(ok2xx ? { code: 'invalid_response', message: 'unexpected response body' } : errorFromBody(response.status, response.body), local),
+      ...(remote ? { ...counts, items: merged } : {}),
       status: response.status,
       ...retryAfterOf(response.headers),
     }
@@ -324,4 +309,21 @@ export class PushNotice {
     })
     return result
   }
+}
+
+/** Maps the server's per-item outcomes (indexes into the items sent) back to the caller's indexes. */
+function batchItemsFrom(raws: unknown[], sent: Array<{ index: number }>, status: number): BatchItemResult[] {
+  const out: BatchItemResult[] = []
+  for (const [i, raw] of raws.entries()) {
+    if (!isObject(raw)) continue
+    const sentIndex = typeof raw.index === 'number' ? raw.index : i
+    const index = sent[sentIndex]?.index ?? sentIndex
+    if (raw.status === 'accepted') {
+      out.push({ index, status: 'accepted', id: raw.id as string, ...(raw.replayed === true ? { replayed: true } : {}) })
+    } else {
+      out.push({ index, status: 'rejected', error: isObject(raw.error) ? errorFromBody(status, { error: raw.error }) : { code: 'rejected', message: 'item rejected' } })
+    }
+  }
+
+  return out
 }

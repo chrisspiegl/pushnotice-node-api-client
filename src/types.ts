@@ -111,7 +111,8 @@ export interface BatchResult {
   /**
    * Per-item outcome with the index into the array you passed. Items rejected locally (invalid input) are
    * included as `rejected` and were never sent. If the request itself failed (`ok: false` with a network or
-   * HTTP error) only locally rejected items are listed; the items that were sent have no outcome.
+   * HTTP error) only locally rejected items are listed, unless the server answered with per-item errors
+   * (HTTP 400 `batch_rejected`), which are then listed too.
    */
   items: BatchItemResult[]
   /** Set when the request as a whole failed (envelope error, all items invalid, 401, 429, network). */
