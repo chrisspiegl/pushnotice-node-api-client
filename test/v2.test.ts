@@ -6,10 +6,10 @@ import { mockFetch } from './helpers.js'
 const key = 'pn_live_test'
 
 test('send(text) posts to /v2/notify with bearer key and defaults', async () => {
-  const m = mockFetch({ status: 202, body: { id: 42, status: 'queued' } })
+  const m = mockFetch({ status: 202, body: { id: 42, status: 'accepted' } })
   const pn = new PushNotice({ key, source: 'api', env: 'Production', fetch: m.fetch })
   const r = await pn.send('hello')
-  assert.deepEqual(r, { ok: true, status: 202, id: 42, state: 'queued' })
+  assert.deepEqual(r, { ok: true, status: 202, id: 42, state: 'accepted' })
   assert.equal(m.calls[0].url, 'https://api.pushnotice.chat/v2/notify')
   assert.equal(m.calls[0].init.method, 'POST')
   assert.equal(m.calls[0].headers.authorization, `Bearer ${key}`)
@@ -26,12 +26,11 @@ test('level helpers set level; options pass through', async () => {
   const m = mockFetch({})
   const pn = new PushNotice({ key, fetch: m.fetch })
   for (const l of ['debug', 'info', 'success', 'warn', 'error', 'critical'] as const) {
-    await pn[l]('t', { title: 'T', topic: 5, silent: true })
+    await pn[l]('t', { title: 'T', silent: true })
     assert.equal(m.calls.at(-1)!.body.level, l)
   }
 
   assert.equal(m.calls.at(-1)!.body.title, 'T')
-  assert.equal(m.calls.at(-1)!.body.topic, 5)
   assert.equal(m.calls.at(-1)!.body.silent, true)
 })
 
@@ -73,7 +72,6 @@ test('invalid input is never sent (no debug flag needed)', async () => {
     [{ text: 'x', level: 'not valid!' }, 'level'],
     [{ text: 'x', source: 'a b' }, 'source'],
     [{ text: 'x', dedupe: 100_000 }, 'dedupe'],
-    [{ text: 'x', topic: 1.5 }, 'topic'],
     [{ text: 'x', expires_in: '48h' }, 'expires_in'],
     [{ text: 'x', buttons: [[{ text: 'a' }]] }, 'buttons[0][0]'],
     [{ text: 'x', buttons: [[{ text: 'a', action: 'nope' }]] }, 'buttons[0][0]'],
@@ -185,4 +183,14 @@ test('heartbeat by token and by URL, with status and output', async () => {
 
   const down = await new PushNotice({ key, fetch: mockFetch({ status: 404, body: { error: { code: 'not_found', message: 'nope' } } }).fetch }).heartbeat('pn_hrtbt_ab')
   assert.deepEqual(down, { ok: false, status: 404, error: { code: 'not_found', message: 'nope' } })
+})
+
+test('chat and topic are no longer options and are never sent', async () => {
+  const m = mockFetch({})
+  const pn = new PushNotice({ key, fetch: m.fetch })
+  await pn.send({ text: 'x', to: 'chris', topic: 5, chat: 1 } as any)
+  const body = m.calls[0].body
+  assert.equal(body.to, 'chris')
+  assert.equal('topic' in body, false)
+  assert.equal('chat' in body, false)
 })

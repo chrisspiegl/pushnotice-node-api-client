@@ -91,13 +91,6 @@ export function buildNotifyBody(o: NotifyOptions): { body: Record<string, unknow
     body.to = o.to
   }
 
-  for (const key of ['chat', 'topic'] as const) {
-    if (o[key] !== undefined) {
-      if (!Number.isInteger(o[key])) return { error: fail(key, `${key} must be an integer`) }
-      body[key] = o[key]
-    }
-  }
-
   if (o.format !== undefined) {
     if (!['markdown', 'html', 'plain'].includes(o.format)) return { error: fail('format', 'format must be markdown, html or plain') }
     body.format = o.format

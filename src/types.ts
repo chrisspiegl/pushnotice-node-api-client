@@ -22,10 +22,6 @@ export interface NotifyOptions {
   source?: string
   /** Overrides the client default `env`. */
   env?: string
-  /** Telegram forum topic id. */
-  topic?: number
-  /** Chat id; must equal the key's chat. Normally not needed. */
-  chat?: number
   format?: 'markdown' | 'html' | 'plain'
   /** Rows (max 3) of buttons (max 3 per row). */
   buttons?: Button[][]
@@ -47,24 +43,33 @@ export interface NotifyOptions {
   /** Sent as `Idempotency-Key` header: retries with the same key never send twice. (In `notifyBatch` items it is sent as `idempotency_key` instead.) */
   idempotencyKey?: string
   /**
-   * Client-chosen id, sent in the request body (v2 routing, internal beta). The same key sent twice creates one
+   * Client-chosen id, sent in the request body (v2 routing). The same key sent twice creates one
    * event; the repeat answers with the original id and `replayed: true`. Works per item in `notifyBatch`.
    */
   idempotency_key?: string
   /**
-   * Event type, e.g. `billing.invoice_paid` (v2 routing, internal beta). Max 64 chars of `[a-z0-9._:-]`, lowercased.
+   * Event type, e.g. `billing.invoice_paid` (v2 routing). Max 64 chars of `[a-z0-9._:-]`, lowercased.
    * Matched by project routes and shown in the header after `source`.
    */
   type?: string
   /**
-   * Destination handle or 1..5 handles (v2 routing, internal beta, project keys). A wish, not an order:
+   * Destination handle or 1..5 handles (v2 routing). A wish, not an order:
    * unknown or not-allowed handles are dropped by the server with a warning on the event.
    */
   to?: string | string[]
 }
 
+/**
+ * Deprecated v1 mode only: v1 clients additionally accept a per-call Telegram forum `topic`
+ * (overrides the client `idThread`). Never sent by the v2 transport.
+ */
+export interface V1NotifyOptions extends NotifyOptions {
+  topic?: number
+}
+
 /** Options accepted by `pn.info()` etc. (the level is fixed by the method). */
 export type LevelOptions = Omit<NotifyOptions, 'text' | 'level'>
+export type V1LevelOptions = Omit<V1NotifyOptions, 'text' | 'level'>
 
 export interface ErrorInfo {
   code: string
@@ -83,12 +88,12 @@ export interface SendResult {
   ok: boolean
   /** HTTP status, or 0 when nothing was sent (invalid input, disabled, network error, timeout). */
   status: number
-  /** v2 id: a string like `evt_…` (project keys) or `dlv_…`; older/classic responses may still carry an integer. Opaque. */
+  /** Event id, a string like `evt_…`. Opaque. */
   id?: EventId | NotificationId | number | string
   /** True when the server recognised the `idempotency_key` and answered with the original id without sending again. */
   replayed?: boolean
-  /** v2 only: what the server did with it. */
-  state?: 'queued' | 'collapsed' | 'muted'
+  /** What the server did with it: `POST /v2/notify` answers 202 with status `accepted`. */
+  state?: 'accepted'
   error?: ErrorInfo
   /** Seconds, set on HTTP 429 when the server sent `Retry-After`. */
   retryAfter?: number
