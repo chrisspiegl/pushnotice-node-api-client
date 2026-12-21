@@ -194,3 +194,21 @@ test('chat and topic are no longer options and are never sent', async () => {
   assert.equal('topic' in body, false)
   assert.equal('chat' in body, false)
 })
+
+test('rich and images are forwarded and validated locally', async () => {
+  const m = mockFetch({})
+  const pn = new PushNotice({ key, fetch: m.fetch })
+  await pn.send({ text: '## Report', rich: true, images: ['https://example.com/a.png'] })
+  assert.equal(m.calls[0].body.rich, true)
+  assert.deepEqual(m.calls[0].body.images, ['https://example.com/a.png'])
+  await pn.send({ text: 'x', rich: 'auto' })
+  assert.equal(m.calls[1].body.rich, 'auto')
+
+  for (const bad of [{ rich: 'yes' }, { images: [] }, { images: ['http://example.com/a.png'] }, { images: Array(11).fill('https://e.com/a.png') }, { images: ['not a url'] }]) {
+    const r = await pn.send({ text: 'x', ...(bad as object) })
+    assert.equal(r.ok, false)
+    assert.equal(r.error?.code, 'invalid_input')
+  }
+
+  assert.equal(m.calls.length, 2)
+})
