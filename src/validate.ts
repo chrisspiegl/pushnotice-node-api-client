@@ -96,6 +96,20 @@ export function buildNotifyBody(o: NotifyOptions): { body: Record<string, unknow
     body.format = o.format
   }
 
+  if (o.rich !== undefined) {
+    if (o.rich !== true && o.rich !== false && o.rich !== 'auto') return { error: fail('rich', 'rich must be true, false or auto') }
+    body.rich = o.rich
+  }
+
+  if (o.images !== undefined) {
+    if (!Array.isArray(o.images) || o.images.length === 0 || o.images.length > 10) return { error: fail('images', 'images must be an array of 1..10 https URLs') }
+    for (const [i, url] of (o.images as unknown[]).entries()) {
+      if (!isString(url) || url.length > 2048 || !isHttpsUrl(url)) return { error: fail(`images[${i}]`, `images[${i}] must be an https URL of at most 2048 characters`) }
+    }
+
+    body.images = o.images
+  }
+
   if (o.buttons !== undefined) {
     if (!Array.isArray(o.buttons) || o.buttons.length > 3) return { error: fail('buttons', 'buttons must be an array of at most 3 rows') }
     for (const [r, row] of (o.buttons as Button[][]).entries()) {
@@ -181,4 +195,12 @@ export function buildNotifyBody(o: NotifyOptions): { body: Record<string, unknow
   }
 
   return { body }
+}
+
+function isHttpsUrl(value: string): boolean {
+  try {
+    return new URL(value).protocol === 'https:'
+  } catch {
+    return false
+  }
 }

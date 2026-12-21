@@ -49,11 +49,13 @@ Fire and forget is fine: every call resolves, nothing throws, so you can skip `a
 
 | Option | Type | Notes |
 |---|---|---|
-| `text` | string | required, 1..32768 chars (longer than 4096 rendered → sent as a `.txt` file) |
+| `text` | string | required, 1..32768 chars (longer than 4096 rendered → sent as a rich message, or a `.txt` file with `rich: false`) |
 | `title` | string | ≤ 256 |
 | `level` | string | `debug info success warn error critical` or any `[a-z0-9]{1,10}` |
 | `source`, `env` | string | override the client defaults |
 | `format` | `markdown` (default) `html` `plain` | |
+| `rich` | `'auto'` (default) `true` `false` | Telegram rich message: headings, tables, lists, `<details>`, code blocks. `auto` goes rich only over 4096 characters or with `images` |
+| `images` | 1..10 https URLs | Links only: Telegram fetches them, Push Notice never downloads them |
 | `buttons` | `Button[][]` | ≤ 3 rows × 3. `{text, url}`, `{text, copy}`, `{text, action: 'ack' \| 'mute:1h' \| 'mute:24h'}` |
 | `link` | `{url, label?}` or array | shorthand for a row of url buttons |
 | `fingerprint` | string | groups identical events (dedupe + mute) |

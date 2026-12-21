@@ -23,6 +23,13 @@ export interface NotifyOptions {
   /** Overrides the client default `env`. */
   env?: string
   format?: 'markdown' | 'html' | 'plain'
+  /**
+   * Telegram rich message (headings, tables, lists, `<details>`, code blocks). `'auto'` (server default): rich only when
+   * the text is too long for one classic message (over 4096) or `images` are given. `true`: always. `false`: never.
+   */
+  rich?: boolean | 'auto'
+  /** 1..10 https image URLs. Links only: Telegram fetches them, Push Notice never downloads them. Makes `auto` go rich. */
+  images?: string[]
   /** Rows (max 3) of buttons (max 3 per row). */
   buttons?: Button[][]
   /** Shorthand for one row of url buttons (max 3). */
@@ -132,6 +139,8 @@ export interface EventDelivery {
   route?: string | null
   forced?: boolean
   escalated?: boolean
+  /** What went out to Telegram: `text`, `document` or `rich`; null until sent. */
+  telegram_kind?: 'text' | 'document' | 'rich' | null
   [key: string]: unknown
 }
 

@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Added
+- `rich` option (`true`, `false` or `'auto'`, the server default) for Telegram rich messages: headings, tables, lists, `<details>` and code blocks. With `auto`, the server sends a rich message only when the text is too long for one classic message, or when `images` are given.
+- `images` option: 1..10 https image URLs. Links only: Telegram fetches them, and Push Notice never downloads them.
+- `EventDelivery.telegram_kind` (`text`, `document` or `rich`).
+
 ### Removed
 - **Breaking (v2):** the `chat` and `topic` options are removed from `NotifyOptions`, together with their validation. Every v2 key is now a project key; pick a destination with `to` (a handle or 1..5 handles) or let the project's routing decide. The v1 API (`idChat`/`secret`/`idThread`) is unchanged; in v1 mode the per-call `topic` option still works exactly as before (typed via the v1-only `V1NotifyOptions`); v2 never sends it.
 
